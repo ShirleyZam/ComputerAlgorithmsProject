@@ -2,18 +2,29 @@
 #include <cmath>
 using namespace std;
 
-double x[] = {2, 12, 40, 5, 12, 3}; //array of x values
-double y[] = {3, 30, 50, 1, 10, 4}; // array of y values
-int n = 6; //total amount of points
+const int maxPoints = 1000; // largest number of points the arrays can hold
+double x[maxPoints]; //array of x values
+double y[maxPoints]; // array of y values
+int n = 0; //total amount of points
 
 double best = INFINITY;      // smallest distance found so far (starts at infinity
                              // so the first pair checked becomes the best)
 int bestI = 0, bestJ = 0;     // the two points that give it
 
+//Random point generator --> fills x and y with n random points
+// each coordinate is a whole number from 0 to maxCoord
+void generatePoints(int count, int maxCoord){
+    for (int i = 0; i < count; i++){
+        x[i] = rand() % (maxCoord + 1); // random x between 0 and maxCoord
+        y[i] = rand() % (maxCoord + 1);
+    }
+}
+
+
 // check points i and j and remember them if they are closer
 void check(int i, int j) {
     double d = sqrt((x[i] - x[j]) * (x[i] - x[j]) + (y[i] - y[j]) * (y[i] - y[j])); //distance formula
-    if (d < best) { // if a pair is closer than the best so far, it becomes the new best
+    if (d < best) { // if a pair is closer than the best so far it becomes the new best
         best = d;
         bestI = i;
         bestJ = j;
@@ -62,9 +73,32 @@ void closest(int lo, int hi) {
 }
 
 int main() {
+    
+    srand(time(0)); 
+    
+   int maxCoord;
+    cout << "How many points (2 to " << maxPoints << ")? ";
+    cin >> n;
+    if (n < 2 || n > maxPoints) {
+        cout << "Number of points must be between 2 and " << maxPoints << endl;
+        return 1;
+    }
+    cout << "Largest coordinate value (e.g. 100)? ";
+    cin >> maxCoord;
+    if (maxCoord < 1) {
+        cout << "Largest coordinate must be at least 1" << endl;
+        return 1;
+    }
+
+    generatePoints(n, maxCoord);
+
+    // print the points that were generated
+    cout << "Generated points:" << endl;
+    for (int i = 0; i < n; i++)
+        cout << "(" << x[i] << ", " << y[i] << ")" << endl;
+
     sortByX();
     closest(0, n);
-
     cout << "Closest pair: (" << x[bestI] << ", " << y[bestI] << ") and ("
          << x[bestJ] << ", " << y[bestJ] << ")" << endl;
     cout << "Distance: " << best << endl;
