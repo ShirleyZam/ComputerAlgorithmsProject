@@ -4,16 +4,19 @@
 #include <ctime>
 #include <cmath>
 #include <chrono>
+#include <vector>
+#include <algorithm>
 using namespace std;
 
 const int maxPoints = 1000; // largest number of points the arrays can hold
 double x[maxPoints]; //array of x values
 double y[maxPoints]; // array of y values
-int n = 0; //total amount of points
+int n = 0;
 
-double best = INFINITY;      // smallest distance found so far (starts at infinity
-                             // so the first pair checked becomes the best)
-int bestI = 0, bestJ = 0;     // the two points that give it
+double best = INFINITY;  // smallest distance found so far (starts at infinity, 
+//first pair becomes best).
+int bestI = 0;
+int bestJ = 0;
 
 //Random point generator --> fills x and y with n random points
 // each coordinate is a whole number from 0 to maxCoord
@@ -23,8 +26,6 @@ void generatePoints(int count, int maxCoord){
         y[i] = rand() % (maxCoord + 1);
     }
 }
-
-
 // check points i and j and remember them if they are closer
 void check(int i, int j) {
     double d = sqrt((x[i] - x[j]) * (x[i] - x[j]) + (y[i] - y[j]) * (y[i] - y[j])); //distance formula
@@ -35,8 +36,7 @@ void check(int i, int j) {
     }
 }
 
-
-// Merge two sorted sections of the arrays
+// Merge two sorted sections
 void merge(int left, int mid, int right) {
     double tempX[maxPoints];
     double tempY[maxPoints];
@@ -79,7 +79,6 @@ void merge(int left, int mid, int right) {
     }
 }
 
-
 // Sort the points using Merge Sort --> Sorts by X
 void sortByX(int left, int right) {
     if (right - left <= 1)
@@ -93,36 +92,58 @@ void sortByX(int left, int right) {
     merge(left, mid, right);
 }
 
-
 // Find the closest pair among points lo to hi
-void closest(int lo, int hi) {
+void closest(int lo, int hi, const vector<int>& py) {
+
     // Small case:check every pair with 3 or fewer points
     if (hi - lo <= 3) {
-        for (int i = lo; i < hi; i++) // picks each point in the puece as the first point
-            for (int j = i + 1; j < hi; j++) // picks each point after it as the second point
+        for (int i = lo; i < hi; i++)// picks each point in the puece as the first point
+            for (int j = i + 1; j < hi; j++)// picks each point after it as the second point
                 check(i, j); //updates best
+
         return;
     }
 
-    // Divide: split at the middle
+     // Divide: split at the middle
     int mid = (lo + hi) / 2; //find the middle position
     double midX = x[mid]; // saves the middle points x value --> vertical dividing line
 
-    // Conquer solve the left half and the right half
-    closest(lo, mid);
-    closest(mid, hi);
 
-    // Combine checks pairs near the middle line (the strip)
-    for (int i = lo; i < hi; i++) { // goes through every point in this piece as the first point
-        if (fabs(x[i] - midX) >= best) continue;      // too far from the line
-        for (int j = i + 1; j < hi; j++) { // goes through every point after i as the second point
-            if (fabs(x[j] - midX) >= best) continue;
-            if (fabs(y[i] - y[j]) >= best) continue;  // too far up or down
-            check(i, j);
+
+    // Separate points sorted by Y
+    vector<int> leftY, rightY;
+
+    for (int p : py) {
+        if (p < mid)
+            leftY.push_back(p);
+        else
+            rightY.push_back(p);
+    }
+
+    // Solve left and right halves
+    closest(lo, mid, leftY);
+    closest(mid, hi, rightY);
+
+    // Create strip around the middle
+    vector<int> strip;
+
+    for (int p : py) {
+        if (fabs(x[p] - midX) < best)
+            strip.push_back(p);
+    }
+
+    // Check only the next 7 points
+    for (int i = 0; i < strip.size(); i++) {
+        for (int j = i + 1;
+             j < strip.size() && j <= i + 7; j++) {
+
+            if (y[strip[j]] - y[strip[i]] >= best)
+                break;
+
+            check(strip[i], strip[j]);
         }
     }
 }
-
 
 int main() {
 
@@ -134,7 +155,8 @@ int main() {
     cin >> n;
 
     if (n < 2 || n > maxPoints) {
-        cout << "Number of points must be between 2 and " << maxPoints << endl;
+        cout << "Number of points must be between 2 and "
+             << maxPoints << endl;
         return 1;
     }
 
@@ -155,18 +177,39 @@ int main() {
 
     auto start = chrono::high_resolution_clock::now();
 
+    // Sort points by X
     sortByX(0, n);
-    closest(0, n);
+
+    // Create and sort indices by Y
+    vector<int> py(n);
+
+    for (int i = 0; i < n; i++)
+        py[i] = i;
+
+    sort(py.begin(), py.end(), [](int a, int b) {
+        return y[a] < y[b];
+    });
+
+    // Find closest pair
+    closest(0, n, py);
 
     auto end = chrono::high_resolution_clock::now();
 
-    double elapsed = chrono::duration<double, milli>(end - start).count();
+    double elapsed =
+        chrono::duration<double, milli>(end - start).count();
 
-    cout << "Closest pair: (" << x[bestI] << ", " << y[bestI] << ") and ("
-         << x[bestJ] << ", " << y[bestJ] << ")" << endl;
+    cout << "Closest pair: (" << x[bestI] << ", " << y[bestI]
+         << ") and (" << x[bestJ] << ", " << y[bestJ] << ")" << endl;
 
     cout << "Distance: " << best << endl;
-    cout << "Execution time: " << elapsed << " milliseconds" << endl;
+
+    cout << "Execution time: " << elapsed
+         << " milliseconds" << endl;
 
     return 0;
 }
+
+
+
+
+
