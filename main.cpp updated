@@ -8,7 +8,7 @@
 #include <algorithm>
 using namespace std;
 
-const int maxPoints = 1000; // largest number of points the arrays can hold
+const int maxPoints = 10000; // largest number of points the arrays can hold
 double x[maxPoints]; //array of x values
 double y[maxPoints]; // array of y values
 int n = 0;
@@ -38,8 +38,8 @@ void check(int i, int j) {
 
 // Merge two sorted sections
 void merge(int left, int mid, int right) {
-    double tempX[maxPoints];
-    double tempY[maxPoints];
+    static double tempX[maxPoints];
+    static double tempY[maxPoints];
 
     int i = left;
     int j = mid;
@@ -208,7 +208,6 @@ int main() {
 
     return 0;
 }
-
 
 
 
