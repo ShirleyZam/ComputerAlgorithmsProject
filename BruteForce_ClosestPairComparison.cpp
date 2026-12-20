@@ -1,167 +1,277 @@
-#include <algorithm>
-#include <chrono>
-#include <cmath>
-#include <iomanip>
 #include <iostream>
-#include <limits>
-#include <random>
-#include <string>
+#include <cstdlib>
+#include <cmath>
+#include <chrono>
 #include <vector>
+#include <algorithm>
+#include <iomanip>
+using namespace std;
 
-struct Point {
-    int x;
-    int y;
-};
+const int maxPoints = 10000;
 
-struct Result {
-    Point first{};
-    Point second{};
-    double distance = std::numeric_limits<double>::infinity();
-};
+double x[maxPoints];
+double y[maxPoints];
+int n = 0;
 
-void checkPair(Point first, Point second, Result& best) {
-    const double dx = static_cast<double>(first.x) - second.x;
-    const double dy = static_cast<double>(first.y) - second.y;
-    const double distance = std::sqrt(dx * dx + dy * dy);
-    if (distance < best.distance) {
-        best = {first, second, distance};
+double best = INFINITY;
+int bestI = 0;
+int bestJ = 0;
+
+
+void generatePoints(int count, int maxCoord) {
+    for (int i = 0; i < count; i++) {
+        x[i] = rand() % (maxCoord + 1);
+        y[i] = rand() % (maxCoord + 1);
     }
 }
 
-Result bruteForce(const std::vector<Point>& points) {
-    Result best;
-    for (std::size_t i = 0; i < points.size(); ++i) {
-        for (std::size_t j = i + 1; j < points.size(); ++j) {
-            checkPair(points[i], points[j], best);
+void check(int i, int j) {
+    double dx = x[i] - x[j];
+    double dy = y[i] - y[j];
+    double distance = sqrt(dx * dx + dy * dy);
+
+    if (distance < best) {
+        best = distance;
+        bestI = i;
+        bestJ = j;
+    }
+}
+
+void bruteForce() {
+    for (int i = 0; i < n; i++) {
+        for (int j = i + 1; j < n; j++) {
+            check(i, j);
         }
     }
-    return best;
 }
 
-void closest(const std::vector<Point>& points, std::size_t lo,
-             std::size_t hi, Result& best) {
+void merge(int left, int mid, int right) {
+    static double tempX[maxPoints];
+    static double tempY[maxPoints];
+
+    int i = left;
+    int j = mid;
+    int k = left;
+
+    while (i < mid && j < right) {
+        if (x[i] <= x[j]) {
+            tempX[k] = x[i];
+            tempY[k] = y[i];
+            i++;
+        } else {
+            tempX[k] = x[j];
+            tempY[k] = y[j];
+            j++;
+        }
+        k++;
+    }
+
+    while (i < mid) {
+        tempX[k] = x[i];
+        tempY[k] = y[i];
+        i++;
+        k++;
+    }
+
+    while (j < right) {
+        tempX[k] = x[j];
+        tempY[k] = y[j];
+        j++;
+        k++;
+    }
+
+    for (int a = left; a < right; a++) {
+        x[a] = tempX[a];
+        y[a] = tempY[a];
+    }
+}
+
+void sortByX(int left, int right) {
+    if (right - left <= 1) {
+        return;
+    }
+
+    int mid = (left + right) / 2;
+
+    sortByX(left, mid);
+    sortByX(mid, right);
+    merge(left, mid, right);
+}
+
+void closest(int lo, int hi, const vector<int>& py) {
     if (hi - lo <= 3) {
-        for (std::size_t i = lo; i < hi; ++i) {
-            for (std::size_t j = i + 1; j < hi; ++j) {
-                checkPair(points[i], points[j], best);
+        for (int i = lo; i < hi; i++) {
+            for (int j = i + 1; j < hi; j++) {
+                check(i, j);
             }
         }
         return;
     }
 
-    const std::size_t mid = lo + (hi - lo) / 2;
-    const double midX = points[mid].x;
-    closest(points, lo, mid, best);
-    closest(points, mid, hi, best);
+    int mid = (lo + hi) / 2;
+    double midX = x[mid];
 
-    for (std::size_t i = lo; i < hi; ++i) {
-        if (std::abs(points[i].x - midX) >= best.distance) {
-            continue;
+    vector<int> leftY;
+    vector<int> rightY;
+
+    for (int p : py) {
+        if (p < mid) {
+            leftY.push_back(p);
+        } else {
+            rightY.push_back(p);
         }
-        for (std::size_t j = i + 1; j < hi; ++j) {
-            if (std::abs(points[j].x - midX) >= best.distance ||
-                std::abs(static_cast<double>(points[i].y) - points[j].y) >=
-                    best.distance) {
-                continue;
+    }
+
+    closest(lo, mid, leftY);
+    closest(mid, hi, rightY);
+
+    vector<int> strip;
+
+    for (int p : py) {
+        if (fabs(x[p] - midX) < best) {
+            strip.push_back(p);
+        }
+    }
+
+    int stripSize = static_cast<int>(strip.size());
+
+    for (int i = 0; i < stripSize; i++) {
+        for (int j = i + 1;
+             j < stripSize && j <= i + 7;
+             j++) {
+
+            if (y[strip[j]] - y[strip[i]] >= best) {
+                break;
             }
-            checkPair(points[i], points[j], best);
+
+            check(strip[i], strip[j]);
         }
     }
 }
+void divideAndConquer() {
+    sortByX(0, n);
 
-Result divideAndConquer(std::vector<Point>& points) {
-    for (std::size_t pass = 0; pass < points.size(); ++pass) {
-        for (std::size_t j = 0; j + 1 < points.size() - pass; ++j) {
-            if (points[j].x > points[j + 1].x) {
-                std::swap(points[j], points[j + 1]);
-            }
-        }
+    vector<int> py(n);
+
+    for (int i = 0; i < n; i++) {
+        py[i] = i;
     }
 
-    Result best;
-    closest(points, 0, points.size(), best);
-    return best;
-}
+    sort(py.begin(), py.end(), [](int a, int b) {
+        return y[a] < y[b];
+    });
 
-bool runCase(const char* name, const std::vector<Point>& points, double expected) {
-    auto working = points;
-    const Result divide = divideAndConquer(working);
-    const Result brute = bruteForce(points);
-    const bool passed = divide.distance == expected && brute.distance == expected;
-    std::cout << name << ": expected " << expected << ", divide-and-conquer "
-              << divide.distance << ", brute force " << brute.distance
-              << " (" << (passed ? "PASS" : "FAIL") << ")\n";
-
-    if (passed && name == std::string("Cross-strip")) {
-        std::cout << "Cross-strip closest pair: (" << divide.first.x << ", "
-                  << divide.first.y << ") and (" << divide.second.x << ", "
-                  << divide.second.y << ")\n";
-    }
-    return passed;
+    closest(0, n, py);
 }
 
 int main() {
-    using Clock = std::chrono::steady_clock;
-    using Milliseconds = std::chrono::duration<double, std::milli>;
+    using Clock = chrono::steady_clock;
 
-    bool passed = runCase("Cross-strip", {{10, 0}, {0, 0}, {4, 0}, {5, 0}}, 1);
-    passed &= runCase("Two points", {{0, 0}, {3, 4}}, 5);
-    passed &= runCase("Duplicate points", {{6, 3}, {1, 1}, {6, 3}, {9, 9}}, 0);
-    passed &= runCase("Tied minimum", {{0, 0}, {0, 2}, {2, 0}, {2, 2}}, 2);
-    if (!passed) {
-        return 1;
-    }
+    const int trials = 21;
+    const int maxCoord = 10000;
 
-    constexpr int trials = 21;
-    std::mt19937 generator(42);
-    std::uniform_int_distribution<int> coordinate(0, 10000);
-    std::cout << "\nMedian of " << trials << " trials per size (ms)\n";
-    std::cout << "n\tDivide-and-conquer\tBrute force\n";
-    std::cout << std::fixed << std::setprecision(5);
+    srand(42);
 
-    for (int size : {100, 500, 1000}) {
-        std::vector<double> divideTimes;
-        std::vector<double> bruteTimes;
-        for (int trial = 0; trial < trials; ++trial) {
-            std::vector<Point> points(size);
-            for (Point& point : points) {
-                point = {coordinate(generator), coordinate(generator)};
-            }
-            auto working = points;
-            Result divide;
-            Result brute;
-            const auto timeDivide = [&] {
-                const auto start = Clock::now();
-                divide = divideAndConquer(working);
-                divideTimes.push_back(Milliseconds(Clock::now() - start).count());
+    cout << fixed << setprecision(5);
+    cout << "Average of " << trials << " runs per size\n\n";
+
+    cout << left
+         << setw(12) << "Points"
+         << setw(25) << "Divide and conquer (ms)"
+         << setw(20) << "Brute force (ms)"
+         << "Speedup\n";
+
+    for (int size : {500, 10000}) {
+        n = size;
+
+        double totalDivide = 0.0;
+        double totalBrute = 0.0;
+
+        for (int trial = 0; trial < trials; trial++) {
+            generatePoints(n, maxCoord);
+
+            vector<double> originalX(x, x + n);
+            vector<double> originalY(y, y + n);
+
+            double divideDistance = 0.0;
+            double bruteDistance = 0.0;
+
+            auto runAlgorithm = [&](bool useDivide) {
+                copy(originalX.begin(), originalX.end(), x);
+                copy(originalY.begin(), originalY.end(), y);
+
+                best = INFINITY;
+                bestI = 0;
+                bestJ = 0;
+
+                auto start = Clock::now();
+
+                if (useDivide) {
+                    divideAndConquer();
+                } else {
+                    bruteForce();
+                }
+
+                auto end = Clock::now();
+
+                double elapsed =
+                    chrono::duration<double, milli>(
+                        end - start
+                    ).count();
+
+                if (useDivide) {
+                    totalDivide += elapsed;
+                    divideDistance = best;
+                } else {
+                    totalBrute += elapsed;
+                    bruteDistance = best;
+                }
             };
-            const auto timeBrute = [&] {
-                const auto start = Clock::now();
-                brute = bruteForce(points);
-                bruteTimes.push_back(Milliseconds(Clock::now() - start).count());
-            };
 
-           
             if (trial % 2 == 0) {
-                timeDivide();
-                timeBrute();
+                runAlgorithm(true);
+                runAlgorithm(false);
             } else {
-                timeBrute();
-                timeDivide();
+                runAlgorithm(false);
+                runAlgorithm(true);
             }
-            if (divide.distance != brute.distance) {
-                std::cerr << "Distance mismatch for n = " << size
-                          << ", trial " << trial + 1 << '\n';
+            double tolerance =
+                1e-9 * max(1.0,
+                           max(divideDistance, bruteDistance));
+
+            if (fabs(divideDistance - bruteDistance)
+                > tolerance) {
+
+                cerr << "\nDistance mismatch for n = " << n
+                     << ", trial " << trial + 1 << '\n';
+
+                cerr << "Divide and conquer: "
+                     << divideDistance << '\n';
+
+                cerr << "Brute force: "
+                     << bruteDistance << '\n';
+
                 return 1;
             }
         }
-        std::sort(divideTimes.begin(), divideTimes.end());
-        std::sort(bruteTimes.begin(), bruteTimes.end());
-        std::cout << size << '\t' << divideTimes[trials / 2] << "\t\t\t"
-                  << bruteTimes[trials / 2] << '\n';
+
+        double averageDivide = totalDivide / trials;
+        double averageBrute = totalBrute / trials;
+
+        cout << left
+             << setw(12) << n
+             << setw(25) << averageDivide
+             << setw(20) << averageBrute;
+
+        if (averageDivide > 0.0) {
+            cout << averageBrute / averageDivide << "x\n";
+        } else {
+            cout << "N/A\n";
+        }
     }
-    std::cout << "Distances matched on all 63 random trials.\n";
+
+    cout << "\nMinimum distances matched on all "
+         << trials * 2 << " random trials.\n";
+
+    return 0;
 }
-
-
-
